@@ -1,0 +1,76 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "PollutionRecord",
+    "description": "Schema for a single air quality reading in NeuroCity",
+    "type": "object",
+    "required": [
+        "timestamp",
+        "location_id",
+        "pm25"
+    ],
+    "properties": {
+        "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 datetime of the reading"
+        },
+        "location_id": {
+            "type": "string",
+            "description": "Unique sensor location identifier"
+        },
+        "city": {
+            "type": "string",
+            "description": "City name"
+        },
+        "country": {
+            "type": "string",
+            "description": "Country code (ISO 3166-1 alpha-2)"
+        },
+        "pm25": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Fine particulate matter PM2.5 in micrograms per cubic meter"
+        },
+        "pm10": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Coarse particulate matter PM10 in micrograms per cubic meter"
+        },
+        "no2": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Nitrogen dioxide in micrograms per cubic meter"
+        },
+        "co": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Carbon monoxide in micrograms per cubic meter"
+        },
+        "o3": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Ozone in micrograms per cubic meter"
+        },
+        "so2": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Sulfur dioxide in micrograms per cubic meter"
+        },
+        "aqi": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500,
+            "description": "Air Quality Index (AQI) computed value"
+        },
+        "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+        },
+        "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+        }
+    }
+}

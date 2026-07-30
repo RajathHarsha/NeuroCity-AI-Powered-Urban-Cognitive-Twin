@@ -14,7 +14,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U neurocity_user -d neurocity"]
+      test: [ "CMD-SHELL", "pg_isready -U neurocity_user -d neurocity" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -23,6 +23,8 @@ services:
     image: mongo:7.0
     container_name: neurocity_mongo
     environment:
+      # These credentials create a ROOT user in the 'admin' database.
+      # The application must connect with ?authSource=admin — see .env MONGO_URL.
       MONGO_INITDB_ROOT_USERNAME: neurocity_user
       MONGO_INITDB_ROOT_PASSWORD: neurocity_pass
       MONGO_INITDB_DATABASE: neurocity
@@ -31,7 +33,10 @@ services:
     volumes:
       - mongo_data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      # FIX: healthcheck now authenticates correctly against admin database.
+      # Without -u/-p/--authenticationDatabase the ping succeeds even when
+      # auth is broken, giving a false-healthy signal.
+      test: [ "CMD", "mongosh", "--username", "neurocity_user", "--password", "neurocity_pass", "--authenticationDatabase", "admin", "--eval", "db.adminCommand('ping')" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -45,7 +50,7 @@ services:
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "neurocity_redis_pass", "ping"]
+      test: [ "CMD", "redis-cli", "-a", "neurocity_redis_pass", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -68,7 +73,7 @@ services:
     volumes:
       - kafka_data:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      test: [ "CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092" ]
       interval: 15s
       timeout: 10s
       retries: 5
@@ -88,11 +93,7 @@ services:
     image: ghcr.io/mlflow/mlflow:v2.13.0
     container_name: neurocity_mlflow
     command: >
-      mlflow server
-      --host 0.0.0.0
-      --port 5000
-      --backend-store-uri postgresql://neurocity_user:neurocity_pass@postgres:5432/mlflow
-      --default-artifact-root /mlartifacts
+      mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri postgresql://neurocity_user:neurocity_pass@postgres:5432/mlflow --default-artifact-root /mlartifacts
     ports:
       - "5000:5000"
     volumes:

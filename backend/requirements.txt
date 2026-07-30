@@ -1,50 +1,82 @@
+# ─────────────────────────────────────────────────────────────
 # Web Framework
+# ─────────────────────────────────────────────────────────────
 fastapi==0.111.0
 uvicorn[standard]==0.30.1
 python-multipart==0.0.9
 
-# Database - PostgreSQL
+# ─────────────────────────────────────────────────────────────
+# Database — PostgreSQL (async + sync for Alembic)
+# ─────────────────────────────────────────────────────────────
 sqlalchemy==2.0.30
 asyncpg==0.29.0
 alembic==1.13.1
 psycopg2-binary==2.9.9
 geoalchemy2==0.15.1
 
-# Database - MongoDB
+# ─────────────────────────────────────────────────────────────
+# Database — MongoDB
+# pymongo pinned to 4.6.3:
+#   - pymongo 4.7+ removed _QUERY_OPTIONS from pymongo.cursor
+#   - motor 3.4.0 requires pymongo >=4.5, <5
+#   - beanie 1.26.0 requires motor >=3.3.0
+# ─────────────────────────────────────────────────────────────
+pymongo==4.6.3
 motor==3.4.0
 beanie==1.26.0
 
-# Database - Redis
+# ─────────────────────────────────────────────────────────────
+# Database — Redis
+# IMPORTANT: aioredis is NOT listed here.
+#   redis-py 5.x ships redis.asyncio which IS the async client.
+#   Installing aioredis separately alongside redis>=5 causes
+#   import collisions and AttributeError at runtime.
+# ─────────────────────────────────────────────────────────────
 redis==5.0.4
-aioredis==2.0.1
 
+# ─────────────────────────────────────────────────────────────
 # Authentication
+# ─────────────────────────────────────────────────────────────
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
 python-dotenv==1.0.1
 
+# ─────────────────────────────────────────────────────────────
 # Kafka
+# ─────────────────────────────────────────────────────────────
 aiokafka==0.10.0
 confluent-kafka==2.4.0
 
-# HTTP client
+# ─────────────────────────────────────────────────────────────
+# HTTP clients
+# ─────────────────────────────────────────────────────────────
 httpx==0.27.0
 aiohttp==3.9.5
 
-# Validation
+# ─────────────────────────────────────────────────────────────
+# Validation / Settings
+# ─────────────────────────────────────────────────────────────
 pydantic==2.7.1
 pydantic-settings==2.3.0
 email-validator==2.1.1
 
+# ─────────────────────────────────────────────────────────────
 # Task Queue
+# ─────────────────────────────────────────────────────────────
 celery==5.4.0
 flower==2.0.1
 
+# ─────────────────────────────────────────────────────────────
 # WebSockets
+# ─────────────────────────────────────────────────────────────
 websockets==12.0
 
+# ─────────────────────────────────────────────────────────────
 # Utilities
+# ─────────────────────────────────────────────────────────────
 python-dateutil==2.9.0
 pytz==2024.1
 ujson==5.9.0
 orjson==3.10.3
+loguru==0.7.2
+slowapi==0.1.9

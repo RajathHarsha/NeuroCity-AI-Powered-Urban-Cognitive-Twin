@@ -1,0 +1,50 @@
+{
+  "model_name": "Random Forest",
+  "hyperparameters": {
+    "n_estimators": 200,
+    "max_depth": 20,
+    "min_samples_leaf": 5,
+    "max_features": 0.5
+  },
+  "train": {
+    "mae": 117.7303,
+    "rmse": 212.5885,
+    "mape": 13114293519.1957,
+    "smape": 5.2414,
+    "r2": 0.9886,
+    "n_samples": 28277
+  },
+  "val": {
+    "mae": 153.5183,
+    "rmse": 251.8282,
+    "mape": 6.3611,
+    "smape": 6.0214,
+    "r2": 0.9836,
+    "n_samples": 6059
+  },
+  "test": {
+    "mae": 144.7232,
+    "rmse": 231.1009,
+    "mape": 5.9831,
+    "smape": 5.6712,
+    "r2": 0.9864,
+    "n_samples": 6061
+  },
+  "feature_importances_top15": {
+    "occupancy_lag_1h": 0.2436127834906759,
+    "speed_lag_1h": 0.2272802491453815,
+    "flow_lag_1h": 0.21589998026203414,
+    "hour_cos": 0.20049568248174598,
+    "flow_lag_2h": 0.04188783070017441,
+    "hour_sin": 0.036857384989393,
+    "dow_sin": 0.008483931415439768,
+    "is_weekend": 0.006383124721698509,
+    "speed_lag_24h": 0.005505300715111708,
+    "flow_lag_24h": 0.0047308946271700505,
+    "is_rush_hour": 0.0019714825660584376,
+    "temperature": 0.0019044519396553058,
+    "flow_lag_168h": 0.001129169180473423,
+    "dow_cos": 0.0010878890393428546,
+    "month_cos": 0.001002227902620578
+  }
+}

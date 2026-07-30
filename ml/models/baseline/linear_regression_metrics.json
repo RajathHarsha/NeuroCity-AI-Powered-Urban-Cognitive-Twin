@@ -1,0 +1,45 @@
+{
+  "model_name": "Linear Regression (Ridge)",
+  "alpha": 1.0,
+  "train": {
+    "mae": 439.339,
+    "rmse": 638.6833,
+    "mape": 43931601945.5098,
+    "smape": 22.8164,
+    "r2": 0.8969,
+    "n_samples": 28277
+  },
+  "val": {
+    "mae": 370.3352,
+    "rmse": 498.0368,
+    "mape": 22.1254,
+    "smape": 18.9948,
+    "r2": 0.9357,
+    "n_samples": 6059
+  },
+  "test": {
+    "mae": 359.1016,
+    "rmse": 475.4329,
+    "mape": 22.8754,
+    "smape": 19.0422,
+    "r2": 0.9424,
+    "n_samples": 6061
+  },
+  "top_coefficients": {
+    "flow_lag_2h": "-932.78906",
+    "speed_lag_1h": "-718.11884",
+    "occupancy_lag_1h": "709.8233",
+    "flow_lag_1h": "691.75684",
+    "hour_cos": "-515.7247",
+    "is_weekend": "-168.39719",
+    "is_rush_hour": "-96.5977",
+    "speed_lag_24h": "-86.0517",
+    "flow_lag_24h": "68.12766",
+    "hour_sin": "-57.414436",
+    "flow_lag_168h": "38.525417",
+    "month_cos": "-20.154987",
+    "dow_cos": "-19.275656",
+    "temperature": "15.587955",
+    "month_sin": "14.128694"
+  }
+}

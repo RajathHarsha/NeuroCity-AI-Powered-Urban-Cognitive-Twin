@@ -1,0 +1,52 @@
+{
+  "model_name": "XGBoost",
+  "best_iteration": 450,
+  "hyperparameters": {
+    "n_estimators": 1000,
+    "learning_rate": 0.05,
+    "max_depth": 6,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8
+  },
+  "train": {
+    "mae": 138.2985,
+    "rmse": 214.1075,
+    "mape": 4726953119.3866,
+    "smape": 6.4947,
+    "r2": 0.9884,
+    "n_samples": 28277
+  },
+  "val": {
+    "mae": 157.7277,
+    "rmse": 255.5983,
+    "mape": 6.7739,
+    "smape": 6.5137,
+    "r2": 0.9831,
+    "n_samples": 6059
+  },
+  "test": {
+    "mae": 146.8276,
+    "rmse": 232.4801,
+    "mape": 6.4349,
+    "smape": 6.0881,
+    "r2": 0.9862,
+    "n_samples": 6061
+  },
+  "feature_importances_top15": {
+    "hour_cos": "0.33181435",
+    "speed_lag_1h": "0.23855153",
+    "occupancy_lag_1h": "0.15662463",
+    "flow_lag_1h": "0.13304755",
+    "hour_sin": "0.057619",
+    "is_weekend": "0.04191235",
+    "flow_lag_2h": "0.010548299",
+    "is_rush_hour": "0.007299629",
+    "dow_sin": "0.0055029313",
+    "month_cos": "0.0030131508",
+    "dow_cos": "0.002940654",
+    "flow_lag_24h": "0.0019688879",
+    "month_sin": "0.0018977504",
+    "speed_lag_24h": "0.0017844912",
+    "temperature": "0.00122418"
+  }
+}

@@ -1,0 +1,69 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "TrafficRecord",
+    "description": "Schema for a single traffic sensor reading in NeuroCity",
+    "type": "object",
+    "required": [
+        "timestamp",
+        "station_id",
+        "flow",
+        "occupancy",
+        "speed"
+    ],
+    "properties": {
+        "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 datetime of the reading"
+        },
+        "station_id": {
+            "type": "string",
+            "description": "Unique sensor station identifier"
+        },
+        "flow": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Vehicle count per 5-minute interval"
+        },
+        "occupancy": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Fraction of time the loop detector is occupied"
+        },
+        "speed": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Average vehicle speed in km/h"
+        },
+        "lane_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Number of lanes at this station"
+        },
+        "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "description": "GPS latitude of sensor"
+        },
+        "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "description": "GPS longitude of sensor"
+        },
+        "holiday": {
+            "type": "boolean",
+            "description": "Whether this reading falls on a public holiday"
+        },
+        "weather_main": {
+            "type": "string",
+            "description": "Main weather condition: Clear, Rain, Snow, Fog, etc."
+        },
+        "temperature": {
+            "type": "number",
+            "description": "Temperature in Celsius at time of reading"
+        }
+    }
+}
