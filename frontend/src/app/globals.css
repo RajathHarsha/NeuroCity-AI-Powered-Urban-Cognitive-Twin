@@ -303,3 +303,48 @@
 .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large {
     background: rgba(0, 212, 255, 0.35);
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Accessibility baseline
+   Added during the accessibility pass: the codebase previously had zero
+   aria attributes, zero roles, zero alt text and no focus-visible styling
+   outside the .nc-focus helper on <Button>.
+   ───────────────────────────────────────────────────────────── */
+
+/* A visible focus indicator on EVERY interactive element, not just those
+   that happened to opt in to .nc-focus. Keyboard users cannot operate an
+   interface where focus is invisible (WCAG 2.4.7). */
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 2px solid rgba(0, 212, 255, 0.85);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* Respect the OS "reduce motion" setting. The dashboard animates spinners,
+   map layers, the CCTV canvas and framer-motion transitions; for users with
+   vestibular disorders that is not a cosmetic preference (WCAG 2.3.3). */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Honour forced-colours / high-contrast mode rather than fighting it. */
+@media (forced-colors: active) {
+    a:focus-visible,
+    button:focus-visible {
+        outline: 2px solid CanvasText;
+    }
+}

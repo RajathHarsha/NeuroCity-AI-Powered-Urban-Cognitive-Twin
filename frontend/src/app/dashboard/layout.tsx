@@ -19,7 +19,11 @@ export default function DashboardLayout({
                     <TopBar />
 
                     {/* Page content */}
-                    <main className="flex-1 overflow-y-auto nc-grid-bg">
+                    <main
+                        id="main-content"
+                        tabIndex={-1}
+                        className="flex-1 overflow-y-auto nc-grid-bg focus:outline-none"
+                    >
                         <div className="p-6 min-h-full">{children}</div>
                     </main>
                 </div>

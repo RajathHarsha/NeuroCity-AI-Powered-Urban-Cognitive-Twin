@@ -57,6 +57,7 @@ export function Badge({
         >
             {dot && (
                 <span
+                    aria-hidden="true"
                     className={cn(
                         "w-1.5 h-1.5 rounded-full",
                         dotColors[variant]

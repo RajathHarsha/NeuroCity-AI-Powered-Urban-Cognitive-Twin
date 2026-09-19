@@ -21,6 +21,8 @@ import { StatCard } from "@/components/ui/StatCard";
 import { useModelInfo } from "@/hooks/usePredictions";
 import { ALL_MODELS, TOP_FEATURES } from "@/lib/constants";
 import { formatR2 } from "@/lib/utils";
+import { LiveAccuracyPanel } from "@/components/models/LiveAccuracyPanel";
+import { ProvenanceLegend } from "@/components/ui/ProvenanceBadge";
 import { Brain, Target, Zap, Layers, CheckCircle2, Cpu, TrendingUp } from "lucide-react";
 
 // ── Metric display helpers ──
@@ -112,6 +114,13 @@ export default function ModelsPage() {
                     color="#00d4ff"
                 />
             </div>
+
+            {/* Live, observed accuracy -- the number that actually describes
+                this deployment. Shown above the offline comparison so the
+                test-set score is never the first thing a reader sees. */}
+            <LiveAccuracyPanel />
+
+            <ProvenanceLegend className="px-1" />
 
             {/* Model selector tabs */}
             <div className="flex gap-2 flex-wrap">

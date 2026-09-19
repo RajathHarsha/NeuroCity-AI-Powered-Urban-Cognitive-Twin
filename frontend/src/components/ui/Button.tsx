@@ -43,7 +43,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         return (
             <button
                 ref={ref}
+                type={props.type ?? "button"}
                 disabled={disabled || isLoading}
+                aria-busy={isLoading || undefined}
                 className={cn(
                     "rounded-nc font-medium transition-all duration-200 inline-flex items-center justify-center gap-2",
                     "disabled:opacity-50 disabled:cursor-not-allowed",
@@ -54,8 +56,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                 )}
                 {...props}
             >
-                {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {isLoading && (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                )}
                 {children}
+                {/* The spinner is purely visual; announce the busy state. */}
+                {isLoading && <span className="sr-only">Loading</span>}
             </button>
         );
     }

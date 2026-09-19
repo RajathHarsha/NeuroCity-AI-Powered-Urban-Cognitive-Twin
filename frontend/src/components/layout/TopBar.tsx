@@ -139,27 +139,44 @@ export function TopBar() {
 
                 {/* Last updated + refresh */}
                 <button
+                    type="button"
                     onClick={() => refetch()}
                     title="Refresh data"
+                    aria-label="Refresh data"
                     className={cn(
                         "w-8 h-8 rounded-nc flex items-center justify-center text-nc-text-dim hover:text-nc-text-primary hover:bg-white/5 transition-colors",
                     )}
                 >
                     <RefreshCw
+                        aria-hidden="true"
                         className={cn("w-3.5 h-3.5", isFetching && "animate-spin text-nc-blue")}
                     />
+                    {/* Announce loading state to assistive tech, which cannot
+                        perceive the spin animation. */}
+                    <span className="sr-only" role="status">
+                        {isFetching ? "Refreshing data" : ""}
+                    </span>
                 </button>
 
                 {/* Alerts bell */}
-                <Link href="/dashboard/alerts">
-                    <button className="relative w-8 h-8 rounded-nc flex items-center justify-center text-nc-text-dim hover:text-nc-text-primary hover:bg-white/5 transition-colors">
-                        <Bell className="w-4 h-4" />
-                        {alertCount > 0 && (
-                            <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 rounded-full bg-nc-critical text-white text-[9px] font-bold flex items-center justify-center px-0.5">
-                                {alertCount > 9 ? "9+" : alertCount}
-                            </span>
-                        )}
-                    </button>
+                <Link
+                    href="/dashboard/alerts"
+                    aria-label={
+                        alertCount > 0
+                            ? `Alerts, ${alertCount} unread`
+                            : "Alerts"
+                    }
+                    className="relative w-8 h-8 rounded-nc flex items-center justify-center text-nc-text-dim hover:text-nc-text-primary hover:bg-white/5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-nc-blue"
+                >
+                    <Bell className="w-4 h-4" aria-hidden="true" />
+                    {alertCount > 0 && (
+                        <span
+                            aria-hidden="true"
+                            className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 rounded-full bg-nc-critical text-white text-[9px] font-bold flex items-center justify-center px-0.5"
+                        >
+                            {alertCount > 9 ? "9+" : alertCount}
+                        </span>
+                    )}
                 </Link>
             </div>
         </header>

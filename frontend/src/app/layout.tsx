@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Outfit, JetBrains_Mono } from "next/font/google";
 import { Providers } from "@/providers";
 import "./globals.css";
@@ -44,7 +44,14 @@ export const metadata: Metadata = {
         "city intelligence",
     ],
     authors: [{ name: "NeuroCity Team" }],
+};
+
+// themeColor belongs in the viewport export, not metadata. Next 14 warns
+// about this on every route that sets it.
+export const viewport: Viewport = {
     themeColor: "#060612",
+    width: "device-width",
+    initialScale: 1,
 };
 
 export default function RootLayout({
@@ -58,6 +65,14 @@ export default function RootLayout({
             className={`${inter.variable} ${outfit.variable} ${jetbrainsMono.variable}`}
         >
             <body className="bg-nc-bg-primary text-nc-text-primary antialiased">
+                {/* Keyboard users must be able to bypass the sidebar nav on
+                    every page. Visually hidden until focused. */}
+                <a
+                    href="#main-content"
+                    className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded focus:bg-nc-blue focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-black"
+                >
+                    Skip to main content
+                </a>
                 <Providers>{children}</Providers>
             </body>
         </html>

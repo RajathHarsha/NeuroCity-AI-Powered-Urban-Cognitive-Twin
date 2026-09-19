@@ -173,6 +173,9 @@ export function Sidebar() {
                     )}
                 </div>
                 <button
+                    type="button"
+                    aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                    aria-expanded={!collapsed}
                     onClick={() => setCollapsed(!collapsed)}
                     className={cn(
                         "ml-auto w-6 h-6 rounded flex items-center justify-center text-nc-text-dim hover:text-nc-text-primary hover:bg-white/5 transition-colors flex-shrink-0",
@@ -188,7 +191,10 @@ export function Sidebar() {
             </div>
 
             {/* Navigation */}
-            <nav className="flex-1 overflow-y-auto scrollbar-hide py-3 space-y-0.5">
+            <nav
+                aria-label="Main navigation"
+                className="flex-1 overflow-y-auto scrollbar-hide py-3 space-y-0.5"
+            >
                 {NAV_ITEMS.map((group) => (
                     <div key={group.group}>
                         {!collapsed && (
@@ -267,9 +273,11 @@ export function Sidebar() {
                                 </p>
                             </div>
                             <button
+                                type="button"
                                 onClick={() => logout.mutate()}
                                 disabled={logout.isPending}
                                 title="Sign out"
+                                aria-label="Sign out"
                                 className="w-7 h-7 rounded flex items-center justify-center text-nc-text-dim hover:text-nc-critical hover:bg-nc-critical/10 transition-colors flex-shrink-0"
                             >
                                 <LogOut className="w-3.5 h-3.5" />
