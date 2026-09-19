@@ -61,11 +61,17 @@ def test_development_is_permissive():
     assert s.DOCS_ENABLED is True
 
 
-def test_default_secrets_are_random_per_process():
+def test_default_secrets_are_random_per_process(monkeypatch):
     """
     Defaults must not be a fixed published string. Two independently
     constructed Settings objects should not share a generated secret.
+
+    conftest.py exports JWT_SECRET_KEY so the rest of the suite has a stable
+    one, so it has to be removed here to observe the default_factory at all.
     """
+    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+
     a = Settings(APP_ENV="development", _env_file=None)
     b = Settings(APP_ENV="development", _env_file=None)
     assert a.JWT_SECRET_KEY != b.JWT_SECRET_KEY

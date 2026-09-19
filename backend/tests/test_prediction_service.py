@@ -58,9 +58,19 @@ def test_model_info_discloses_training_corpus(service):
 
 
 def test_load_error_is_surfaced(service):
+    """
+    When no model can be served, the reason must reach the API rather than
+    being swallowed into a silent heuristic fallback.
+
+    The exact message varies by failure mode (no artifact on disk vs joblib
+    missing), so assert that a reason is reported and that the response stays
+    internally consistent -- not the specific wording.
+    """
     info = service.model_info()
-    assert info["load_error"]
-    assert "ml-train" in info["load_error"]
+    assert info["load_error"], "a load failure must be reported to the caller"
+    assert info["using_ml_model"] is False
+    assert info["is_ready"] is False
+    assert info["test_r2"] is None
 
 
 # ─────────────────────────────────────────────────────────────

@@ -63,6 +63,18 @@ httpx==0.27.0
 aiohttp==3.9.5
 
 # ─────────────────────────────────────────────────────────────
+# ML inference (serving only -- training lives in ml/requirements.txt)
+# app/services/prediction_service.py loads model artifacts with joblib and
+# builds feature vectors with numpy. Both were previously declared only in
+# ml/requirements.txt, so a backend-only install could never load a model:
+# _load() bailed out with "joblib unavailable" and silently served the
+# heuristic forever.
+# ─────────────────────────────────────────────────────────────
+joblib==1.4.2
+numpy==1.26.4
+scikit-learn==1.5.0
+
+# ─────────────────────────────────────────────────────────────
 # Validation / Settings
 # ─────────────────────────────────────────────────────────────
 pydantic==2.7.1
