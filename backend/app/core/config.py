@@ -250,15 +250,12 @@ class Settings(BaseSettings):
             )
 
         if problems:
+            hint = 'python -c "import secrets; print(secrets.token_urlsafe(48))"'
             raise ValueError(
-                "Refusing to start in production:
-  - "
-                + "
-  - ".join(problems)
-                + "
-
-Generate a secret with: "
-                "python -c "import secrets; print(secrets.token_urlsafe(48))""
+                "Refusing to start in production:\n  - "
+                + "\n  - ".join(problems)
+                + "\n\nGenerate a secret with: "
+                + hint
             )
         return self
 

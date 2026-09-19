@@ -18,6 +18,7 @@ from app.api.v1.routers.sensors import router as sensors_router
 from app.api.v1.routers.air_quality import router as air_quality_router
 from app.api.v1.routers.brain import router as brain_router
 from app.api.v1.routers.citizen import router as citizen_router
+from app.api.v1.routers.ledger import router as ledger_router
 # Master v1 router
 api_v1_router = APIRouter(prefix="/api/v1")
 
@@ -33,3 +34,4 @@ api_v1_router.include_router(sensors_router)
 api_v1_router.include_router(air_quality_router)
 api_v1_router.include_router(brain_router)
 api_v1_router.include_router(citizen_router)
+api_v1_router.include_router(ledger_router)

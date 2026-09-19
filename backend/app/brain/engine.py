@@ -13,14 +13,35 @@ social, WhatsApp) into a single `CityState`, then:
 
 Every simulator is deterministic within a 60s tick (seeded by the minute) and
 driven by logical triggers — time-of-day, weather, events, and REAL incident
-density near each corridor. Nothing is random. Frontend can't tell real from
-simulated because everything exits through the same CityState.
+density near each corridor.
+
+PROVENANCE
+----------
+An earlier revision of this module stated its design goal as: "Frontend can't
+tell real from simulated because everything exits through the same CityState."
+
+That property has been deliberately reversed. This is a decision-support tool:
+an operator who dispatches an advisory to 48,000 subscribers, or retimes a
+signal, must be able to tell a TomTom observation from a rule-based guess.
+Erasing that distinction is a safety problem, not a presentation detail.
+
+Every CityState now carries a `provenance` block naming which fields are
+measured and which are simulated, and each corridor carries its own
+`provenance` tag. The frontend badges them (see frontend/src/lib/provenance.ts).
+
+WHAT IS REAL HERE
+-----------------
+  measured   TomTom incidents, OpenWeather conditions, WAQI/OpenWeather AQI
+  simulated  corridor congestion, BMTC delays, crowd density, signal timings,
+             BTP social posts, WhatsApp delivery funnel, economic loss
 """
 
+import hashlib
 import math
 import random
 from datetime import datetime, timezone, timedelta
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 import httpx
 from loguru import logger
@@ -31,6 +52,17 @@ from app.core.config import settings
 # Static city model — corridors, adjacency, economics constants
 # ─────────────────────────────────────────────────────────────
 PEAK_HOURS = {8, 9, 10, 17, 18, 19, 20}
+
+# The corridor model is Bengaluru-specific, so "peak hour" must be evaluated
+# in Bengaluru time. Previously this module mixed datetime.now() (server-local)
+# with datetime.now(timezone.utc): a server running in UTC computed the
+# morning peak 5.5 hours late.
+CITY_TZ = ZoneInfo("Asia/Kolkata")
+
+
+def city_now() -> datetime:
+    """Current wall-clock time in the modelled city."""
+    return datetime.now(CITY_TZ)
 
 CORRIDORS = [
     {"id": "silk_board",     "name": "Silk Board",        "lat": 12.9172, "lon": 77.6228, "capacity": 6000, "bmtc": ["333", "356"], "subs": 48000},
@@ -77,12 +109,46 @@ INTERVENTION_RELIEF = 0.12
 
 
 def apply_intervention(corridor_id: str) -> dict:
-    """Deploy signal retiming + advisory on a corridor. Returns the receipt."""
+    """
+    Deploy signal retiming + advisory on a corridor, and fork a counterfactual.
+
+    The intervention still applies INTERVENTION_RELIEF, which remains an
+    ASSUMED effect rather than a measured one. What changes here is that the
+    assumption is no longer invisible: opening a trial starts a parallel
+    "ghost" timeline of the same corridor with no intervention applied, so the
+    claimed benefit can be compared against a stated alternative and, over
+    enough trials, replaced by an estimate with a confidence interval.
+
+    See app/brain/counterfactual.py.
+    """
+    from app.brain.counterfactual import counterfactual_engine
+
     c = next((x for x in CORRIDORS if x["id"] == corridor_id), None)
     if c is None:
         return {"applied": False, "error": f"unknown corridor '{corridor_id}'"}
+
     now = datetime.now(timezone.utc)
     _interventions[corridor_id] = {"applied_at": now, "action": "signal_retime+advisory"}
+
+    # Congestion immediately before the intervention: the pre-period baseline.
+    congestion_before = 0.0
+    if _latest:
+        for s in _latest.get("traffic", []):
+            if s["id"] == corridor_id:
+                congestion_before = float(s.get("congestion", 0.0))
+                break
+
+    trial = counterfactual_engine.open_trial(
+        corridor_id=corridor_id,
+        corridor_name=c["name"],
+        action="signal_retime+advisory",
+        congestion_before=congestion_before,
+        assumed_relief=INTERVENTION_RELIEF,
+        ttl_minutes=INTERVENTION_TTL_MIN,
+        capacity=c["capacity"],
+        subscribers=c["subs"],
+    )
+
     return {
         "applied": True,
         "corridor": corridor_id,
@@ -91,9 +157,23 @@ def apply_intervention(corridor_id: str) -> dict:
         "green_before_s": 45,
         "green_after_s": 45 + 25,
         "advisory_recipients": int(c["subs"] * 0.4),
-        "expected_congestion_drop_pct": int(INTERVENTION_RELIEF * 100),
+        # Renamed from expected_congestion_drop_pct: this is an assumption
+        # the model applies, not a measurement of what happened.
+        "assumed_congestion_drop_pct": int(INTERVENTION_RELIEF * 100),
+        "effect_is_assumed_not_measured": True,
+        "counterfactual_trial_id": trial.trial_id,
+        "arm": trial.arm,
+        "congestion_before": round(congestion_before, 3),
         "expires_in_min": INTERVENTION_TTL_MIN,
         "applied_at": now.isoformat(),
+        "provenance": {
+            "source": "simulated",
+            "origin": "City Brain intervention model",
+            "note": (
+                "Track the measured divergence at "
+                f"GET /api/v1/brain/counterfactual/{corridor_id}"
+            ),
+        },
     }
 
 
@@ -109,8 +189,17 @@ def _active_intervention(corridor_id: str) -> bool:
 
 
 def _rng(*parts) -> random.Random:
-    """Deterministic RNG stable within the current minute."""
-    return random.Random(hash((_minute_seed(), *parts)) & 0xFFFFFFFF)
+    """
+    Deterministic RNG, stable within the current minute AND across restarts.
+
+    The previous implementation seeded from `hash(...)`. Python randomises
+    string hashing per process (PYTHONHASHSEED), so the "deterministic"
+    guarantee in this module docstring held only until the server restarted.
+    blake2b is stable everywhere.
+    """
+    key = ":".join(str(p) for p in (_minute_seed(), *parts)).encode()
+    seed = int.from_bytes(hashlib.blake2b(key, digest_size=8).digest(), "big")
+    return random.Random(seed)
 
 
 def _haversine_km(a_lat, a_lon, b_lat, b_lon) -> float:
@@ -148,7 +237,7 @@ async def get_weather() -> dict:
             logger.warning(f"weather fetch failed: {e}")
 
     # Simulated: Bengaluru monsoon-ish — more rain in evenings / certain days.
-    now = datetime.now()
+    now = city_now()
     rng = random.Random(now.strftime("%Y%m%d%H"))
     rain_chance = 0.35 if 15 <= now.hour <= 21 else 0.12
     is_rain = rng.random() < rain_chance
@@ -192,7 +281,7 @@ def active_events(now: datetime) -> list[dict]:
 
 
 def build_context(weather: dict, events: list[dict]) -> dict:
-    now = datetime.now()
+    now = city_now()
     hour = now.hour
     dow = now.weekday()
     is_weekend = dow in (5, 6)
@@ -250,9 +339,10 @@ def corridor_states(ctx: dict, real_incidents: list[dict]) -> list[dict]:
                 nearby += 1
         cong += min(0.20, nearby * 0.04)
         cong += (rng.random() - 0.5) * 0.03  # tiny jitter
-        # Prevent-the-Future feedback loop: an active intervention genuinely
-        # relieves the corridor, so the citizen sees the action work.
-        if _active_intervention(c["id"]):
+        # Prevent-the-Future feedback loop: an active intervention relieves
+        # the corridor by an ASSUMED amount (see apply_intervention).
+        intervened = _active_intervention(c["id"])
+        if intervened:
             cong -= INTERVENTION_RELIEF
         cong = max(0.05, min(1.0, cong))
 
@@ -275,13 +365,33 @@ def corridor_states(ctx: dict, real_incidents: list[dict]) -> list[dict]:
         level = ("severe" if cong >= 0.8 else "heavy" if cong >= 0.6
                  else "moderate" if cong >= 0.4 else "free")
 
+        # Counterfactual ("ghost") value: what this corridor would read if no
+        # intervention had been applied. When nothing is active the two
+        # branches coincide, which is the correct and honest result.
+        ghost_cong = min(1.0, cong + INTERVENTION_RELIEF) if intervened else cong
+        ghost_speed = round(free_speed * (1 - ghost_cong * 0.82), 1)
+
         states.append({
             "id": c["id"], "name": c["name"], "lat": c["lat"], "lon": c["lon"],
             "congestion": round(cong, 3), "level": level, "speed_kmph": speed,
             "real_incidents_nearby": nearby, "predicted_jam": predicted,
             "event": ev["name"] if ev else None, "capacity": c["capacity"],
             "bmtc_routes": c["bmtc"], "subscribers": c["subs"],
-            "intervention_active": _active_intervention(c["id"]),
+            "intervention_active": intervened,
+            "counterfactual": {
+                "congestion": round(ghost_cong, 3),
+                "speed_kmph": ghost_speed,
+                "divergence": round(ghost_cong - cong, 3),
+            },
+            "provenance": {
+                # Incident counts come from a real feed; everything else on
+                # this corridor is modelled.
+                "measured": ["real_incidents_nearby"],
+                "simulated": [
+                    "congestion", "speed_kmph", "level", "predicted_jam",
+                ],
+                "origin": "City Brain corridor model",
+            },
         })
     return states
 
@@ -512,7 +622,7 @@ async def build_city_state() -> dict:
         logger.warning(f"brain: aqi fetch failed: {e}")
 
     weather = await get_weather()
-    now = datetime.now()
+    now = city_now()
     events = active_events(now)
     ctx = build_context(weather, events)
 
@@ -553,6 +663,29 @@ async def build_city_state() -> dict:
         "btp_social": social,
         "whatsapp": whatsapp,
         "air_quality": {"city_pm25": pm25},
+        "provenance": {
+            "measured": {
+                "incidents": {
+                    "source": "TomTom Traffic Incident Details v5",
+                    "count": len(real_incidents),
+                    "live": bool(settings.TOMTOM_API_KEY),
+                },
+                "weather": {
+                    "source": weather.get("source"),
+                    "live": weather.get("source") == "OpenWeather",
+                },
+                "air_quality": {"source": "OpenWeather/WAQI", "pm25": pm25},
+            },
+            "simulated": [
+                "traffic", "bmtc", "crowd", "signals", "btp_social",
+                "whatsapp", "economics", "predicted_jams",
+                "correlated_events",
+            ],
+            "note": (
+                "Fields listed under 'simulated' are produced by deterministic "
+                "rules, not observed. Do not present them as measurements."
+            ),
+        },
         "economics": {
             "breakdown": breakdown,
             "total_inr_per_hr": breakdown["total"],
@@ -583,18 +716,69 @@ def get_latest() -> Optional[dict]:
 async def refresh() -> dict:
     global _latest
     _latest = await build_city_state()
+    await _post_tick(_latest)
     return _latest
+
+
+async def _post_tick(state: dict) -> None:
+    """
+    Side effects that run after every CityState is built.
+
+    Kept separate from build_city_state so that function stays a pure-ish
+    producer, and so a failure in bookkeeping can never prevent the city
+    snapshot itself from being published.
+    """
+    from app.brain.counterfactual import counterfactual_engine
+    from app.services.ledger_service import prediction_ledger
+
+    now = datetime.now(timezone.utc)
+
+    # 1. Feed both branches of every open counterfactual trial.
+    try:
+        for corridor in state.get("traffic", []):
+            cf = corridor.get("counterfactual") or {}
+            counterfactual_engine.observe(
+                corridor["id"],
+                at=now,
+                actual_congestion=float(corridor.get("congestion", 0.0)),
+                actual_speed=float(corridor.get("speed_kmph", 0.0)),
+                ghost_congestion=float(cf.get("congestion", corridor.get("congestion", 0.0))),
+                ghost_speed=float(cf.get("speed_kmph", corridor.get("speed_kmph", 0.0))),
+            )
+        counterfactual_engine.retire_expired()
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"counterfactual bookkeeping failed: {e}")
+
+    # 2. Score any predictions that have now matured, then record new ones.
+    #    Order matters: scoring first means a prediction written this tick is
+    #    never scored against the same tick that produced it.
+    try:
+        scored = await prediction_ledger.score_from_city_state(state)
+        written = await prediction_ledger.record_city_state(state)
+        if scored or written:
+            logger.debug(
+                f"Prediction ledger: +{written} recorded, {scored} scored"
+            )
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"prediction ledger update failed: {e}")
 
 
 async def run_engine_loop():
     import asyncio
+
     logger.info("City Brain engine loop started (60s tick)")
     while True:
         try:
             await refresh()
             ev = len(_latest["correlated_events"]) if _latest else 0
-            logger.info(f"CityState tick {_latest['tick']} · {ev} correlated events · "
-                        f"{_latest['economics']['total_readable']}")
-        except Exception as e:
+            logger.info(
+                f"CityState tick {_latest['tick']} · {ev} correlated events · "
+                f"{_latest['economics']['total_readable']}"
+            )
+        except asyncio.CancelledError:
+            logger.info("City Brain engine loop cancelled")
+            raise
+        except Exception as e:  # noqa: BLE001
+            # Never let one bad tick kill the loop.
             logger.error(f"City Brain tick failed: {e}")
         await asyncio.sleep(60)

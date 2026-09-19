@@ -44,6 +44,91 @@ async def economics():
     return {"timestamp": s["timestamp"], **s["economics"]}
 
 
+@router.get("/counterfactual", summary="All open counterfactual trials")
+async def counterfactual_trials():
+    """
+    Every intervention currently running, with both timelines.
+
+    Each trial carries an `actual` branch and a `counterfactual` ("ghost")
+    branch. The divergence between them is the estimated impact of the
+    intervention -- stated explicitly, with its assumptions attached, instead
+    of the previous behaviour of asserting a fixed 12% improvement.
+    """
+    from app.brain.counterfactual import counterfactual_engine
+
+    trials = counterfactual_engine.active_trials()
+    return {
+        "trials": trials,
+        "count": len(trials),
+        "effect_estimate": counterfactual_engine.estimate_effect_from_history(),
+    }
+
+
+@router.get(
+    "/counterfactual/{corridor_id}",
+    summary="Counterfactual trial for one corridor",
+)
+async def counterfactual_for_corridor(corridor_id: str):
+    from app.brain.counterfactual import counterfactual_engine
+
+    trial = counterfactual_engine.get(corridor_id)
+    if trial is None:
+        return {
+            "corridor_id": corridor_id,
+            "trial": None,
+            "note": "No intervention is currently running on this corridor.",
+        }
+    return {"corridor_id": corridor_id, "trial": trial.to_dict()}
+
+
+@router.get(
+    "/intervention-effect",
+    summary="Measured effect of interventions across all completed trials",
+)
+async def intervention_effect():
+    """
+    Difference-in-differences estimate of what interventions actually do.
+
+    This is the mechanism for replacing the hardcoded INTERVENTION_RELIEF
+    constant with a measured value. Until enough trials have completed it
+    reports `insufficient_history` rather than a placeholder number.
+    """
+    from app.brain.counterfactual import counterfactual_engine
+    from app.brain.engine import INTERVENTION_RELIEF
+
+    estimate = counterfactual_engine.estimate_effect_from_history()
+    return {
+        "assumed_relief_in_use": INTERVENTION_RELIEF,
+        "measured_estimate": estimate,
+        "note": (
+            "The model currently applies the assumed value. Once "
+            "measured_estimate reports status 'estimated' with a control arm, "
+            "INTERVENTION_RELIEF should be replaced by estimated_relief."
+        ),
+    }
+
+
+@router.post(
+    "/intervene/{corridor_id}",
+    summary="Deploy an intervention and fork a counterfactual",
+)
+async def intervene(
+    corridor_id: str,
+    current_user: User = Depends(require_planner),
+):
+    """
+    Apply signal retiming plus a citizen advisory to one corridor.
+
+    Requires planner rights: this action is described to citizens as
+    dispatching an advisory to tens of thousands of subscribers.
+    """
+    from app.brain.engine import apply_intervention
+
+    result = apply_intervention(corridor_id)
+    result["deployed_by"] = current_user.email
+    return result
+
+
 @router.get("/whatsapp", summary="Proactive WhatsApp alert queue")
 async def whatsapp():
     s = await _state()
