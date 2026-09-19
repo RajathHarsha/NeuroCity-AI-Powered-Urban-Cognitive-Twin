@@ -6,22 +6,11 @@ import { Card, MetricCard } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { useZones } from "@/hooks/useZones";
 import { api } from "@/lib/api";
+import type { Simulation } from "@/types";
 import { formatRelativeTime, formatDateTime } from "@/lib/utils";
 import { FlaskConical, Play, Clock, CheckCircle, XCircle, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-interface Simulation {
-    id: string;
-    name: string;
-    description?: string;
-    status: "pending" | "running" | "completed" | "failed";
-    created_at: string;
-    completed_at?: string;
-    duration_sec?: number;
-    scenario_json?: Record<string, unknown>;
-    result_json?: Record<string, unknown>;
-    llm_narrative?: string;
-}
 
 const statusConfig: Record<string, {
     variant: "info" | "warning" | "success" | "critical" | "default";

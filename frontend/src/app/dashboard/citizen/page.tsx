@@ -240,7 +240,7 @@ function CitizenMode({
                             </div>
                             <p className="text-xs text-nc-text-primary mb-2">{aq.tip}</p>
                             {aq.mask_recommended && (
-                                <p className="text-[11px] text-nc-warning mb-2">😷 Mask recommended if you're outdoors for long.</p>
+                                <p className="text-[11px] text-nc-warning mb-2">😷 Mask recommended if you&rsquo;re outdoors for long.</p>
                             )}
                             {aq.best_window ? (
                                 <div className="nc-glass rounded-nc p-2.5 flex items-center justify-between gap-2">
@@ -385,7 +385,7 @@ function CityMode({
                         <Clock className="w-3.5 h-3.5" /> Past — how today unfolded
                     </h3>
                     {t.past.length === 0 ? (
-                        <p className="text-xs text-nc-text-dim">Too early — today's history builds up after 10 AM.</p>
+                        <p className="text-xs text-nc-text-dim">Too early — today&rsquo;s history builds up after 10 AM.</p>
                     ) : (
                         <div className="space-y-2.5">
                             {t.past.map((p, i) => (

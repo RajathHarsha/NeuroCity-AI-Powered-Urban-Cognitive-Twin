@@ -1,19 +1,18 @@
-cat > .gitignore << 'EOF'
 # Python
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
-build/
-dist/
+/build/
+/dist/
 eggs/
 .eggs/
-lib/
-lib64/
-parts/
+/lib/
+/lib64/
+/parts/
 sdist/
-var/
+/var/
 wheels/
 *.egg-info/
 .installed.cfg
@@ -52,8 +51,8 @@ ml/data/external/*
 node_modules/
 .next/
 .turbo/
-dist/
-build/
+/dist/
+/build/
 *.tsbuildinfo
 
 # Environment
@@ -86,4 +85,3 @@ coverage.xml
 *.cover
 .hypothesis/
 .pytest_cache/
-EOF
