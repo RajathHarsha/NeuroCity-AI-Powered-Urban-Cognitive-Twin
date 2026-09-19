@@ -118,8 +118,8 @@ class TrafficCleaner:
         missing_before = df.isnull().sum().sum()
 
         # Strategy per column:
-        # flow, speed, occupancy — forward fill then backward fill (time series)
-        for col in ["flow", "speed", "occupancy"]:
+        # flow — forward fill then backward fill (time series)
+        for col in ["flow"]:
             if col in df.columns:
                 df[col] = (
                     df.sort_values("timestamp")[col]
@@ -170,7 +170,7 @@ class TrafficCleaner:
         logger.debug("Removing statistical outliers...")
         before = len(df)
 
-        for col in ["flow", "speed"]:
+        for col in ["flow"]:
             if col not in df.columns:
                 continue
             Q1 = df[col].quantile(0.25)
@@ -200,17 +200,9 @@ class TrafficCleaner:
         # Rule 1: Flow must be non-negative (can't have negative vehicles)
         df = df[df["flow"] >= TRAFFIC_FLOW_MIN]
 
-        # Rule 2: Speed must be within physical range
-        df = df[
-            (df["speed"] >= TRAFFIC_SPEED_MIN) &
-            (df["speed"] <= TRAFFIC_SPEED_MAX)
-        ]
-
-        # Rule 3: Occupancy must be 0 to 1 (it's a fraction)
-        df = df[
-            (df["occupancy"] >= TRAFFIC_OCCUPANCY_MIN) &
-            (df["occupancy"] <= TRAFFIC_OCCUPANCY_MAX)
-        ]
+        # Rules 2 and 3 (speed range, occupancy range) have been removed.
+        # Those columns are no longer ingested: UCI #492 does not measure
+        # them, and the previous revision synthesised them from the target.
 
         # Rule 4: Temperature must be in physical range for earth
         if "temperature" in df.columns:

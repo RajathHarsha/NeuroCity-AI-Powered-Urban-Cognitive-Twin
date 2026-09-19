@@ -54,8 +54,6 @@ class MetroTrafficIngestor:
         timestamp            - pandas Timestamp (UTC-normalized)
         station_id           - "METRO_I94_MN" (single station dataset)
         flow                 - vehicles per hour (=traffic_volume)
-        occupancy            - estimated from flow (not directly available)
-        speed                - estimated from flow (not directly available)
         temperature          - Celsius (converted from Kelvin)
         rain_1h              - mm (kept as-is)
         snow_1h              - mm (kept as-is)
@@ -68,6 +66,10 @@ class MetroTrafficIngestor:
         year                 - int
         is_weekend           - bool
         is_rush_hour         - bool
+
+    NOTE: speed and occupancy are intentionally NOT produced. They do not
+    exist in UCI #492, and deriving them from flow creates target leakage
+    (see the comment in _standardize_columns).
     """
 
     RAW_FILE = "metro_interstate_traffic_volume.csv"
@@ -153,23 +155,29 @@ class MetroTrafficIngestor:
         df["temperature"] = df["temp"] - 273.15
         df = df.drop(columns=["temp"])
 
-        # Estimate occupancy from flow
-        # Rule of thumb: occupancy ≈ flow / (max_flow_per_lane * lanes)
-        # Interstate 94 has ~4 lanes, max ~2000 vehicles/hour/lane
-        max_flow = 8000.0  # 4 lanes × 2000 vehicles/hour
-        df["occupancy"] = (df["flow"] / max_flow).clip(0.0, 1.0).round(4)
-
-        # Estimate speed from flow using Greenshields model
-        # v = v_f * (1 - k/k_j) where v_f=120 km/h, k_j=200 veh/km
-        # Simplified: speed ≈ 120 * (1 - occupancy)
-        df["speed"] = (120.0 * (1.0 - df["occupancy"])).round(2)
+        # -- DELIBERATELY NOT DERIVING speed / occupancy ----------------
+        # A previous revision synthesised them from the target:
+        #     occupancy = flow / 8000
+        #     speed     = 120 * (1 - occupancy)
+        #
+        # Both are strictly monotonic functions of `flow`, so their lagged
+        # versions (speed_lag_1h, occupancy_lag_1h) were re-encodings of
+        # flow_lag_1h. The tree models split on all three, and the reported
+        # test R2 of 0.9864 was in substance a persistence baseline:
+        # "traffic next hour is approximately traffic this hour".
+        #
+        # UCI #492 contains no speed or occupancy measurements. Inventing
+        # them adds no information and actively corrupts feature-importance
+        # analysis, so they are not created. If a genuine loop-detector feed
+        # carrying real speed/occupancy is added later, ingest it as real
+        # columns rather than reconstructing them from the target.
 
         # Ensure timestamp is proper datetime
         df["timestamp"] = pd.to_datetime(df["timestamp"])
 
         # Select and reorder columns
         base_columns = [
-            "timestamp", "station_id", "flow", "occupancy", "speed",
+            "timestamp", "station_id", "flow",
             "temperature", "rain_1h", "snow_1h", "clouds_all",
             "holiday", "weather_main", "weather_description",
         ]

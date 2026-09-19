@@ -20,24 +20,27 @@ import { Badge } from "@/components/ui/Badge";
 import { StatCard } from "@/components/ui/StatCard";
 import { useModelInfo } from "@/hooks/usePredictions";
 import { ALL_MODELS, TOP_FEATURES } from "@/lib/constants";
+import { formatR2 } from "@/lib/utils";
 import { Brain, Target, Zap, Layers, CheckCircle2, Cpu, TrendingUp } from "lucide-react";
 
 // ── Metric display helpers ──
-function formatR2(v: number) {
-    return `${(v * 100).toFixed(2)}%`;
-}
+// formatR2 now comes from @/lib/utils, which returns an em dash for
+// null/undefined so the UI cannot invent an accuracy figure.
 function metricColor(value: number, metric: "mae" | "r2") {
     if (metric === "r2") return value > 0.97 ? "#22c55e" : value > 0.90 ? "#f59e0b" : "#ef4444";
     return value < 200 ? "#22c55e" : value < 400 ? "#f59e0b" : "#ef4444";
 }
 
-// ── Radar data: normalise all 4 models to 0–100 for visual comparison ──
+// ── Radar data ────────────────────────────────────────────────────────
+// Only the qualitative axes are authored here; they are properties of the
+// model FAMILY (how fast it runs, how interpretable it is), not measurements.
+// Accuracy axes were removed: they previously hardcoded R²=98.6 for models
+// that may never have been trained on this machine. Accuracy now comes from
+// the backend, or is shown as unavailable.
 const radarData = [
-    { metric: "R² Score", RF: 98.6, XGB: 98.6, LSTM: 95.1, LR: 78 },
-    { metric: "Speed", RF: 72, XGB: 92, LSTM: 45, LR: 99 },
+    { metric: "Inference speed", RF: 72, XGB: 92, LSTM: 45, LR: 99 },
     { metric: "Interpretability", RF: 68, XGB: 62, LSTM: 20, LR: 95 },
-    { metric: "Low MAE", RF: 94, XGB: 93, LSTM: 78, LR: 30 },
-    { metric: "Stability", RF: 90, XGB: 88, LSTM: 70, LR: 85 },
+    { metric: "Training cost (inverse)", RF: 70, XGB: 65, LSTM: 25, LR: 98 },
 ];
 
 export default function ModelsPage() {
@@ -68,7 +71,9 @@ export default function ModelsPage() {
                     ML Model Registry
                 </h2>
                 <p className="text-sm text-nc-text-dim mt-0.5">
-                    Performance comparison across all trained baseline models · XGBoost R²=0.986
+                    {modelInfo?.using_ml_model
+                        ? `Active engine: ${modelInfo.model_name}`
+                        : "No trained model loaded — serving rule-based heuristic"}
                 </p>
             </div>
 
@@ -82,21 +87,27 @@ export default function ModelsPage() {
                     badge={<Badge variant="success" size="sm" dot>Active</Badge>}
                 />
                 <StatCard
-                    label="Best R² Score"
-                    value={isLoading ? "…" : modelInfo?.test_r2 ? formatR2(modelInfo.test_r2) : "98.64%"}
+                    label="Best R² (offline)"
+                    value={isLoading ? "…" : formatR2(modelInfo?.test_r2)}
                     icon={<Target className="w-4 h-4" />}
                     color="#22c55e"
                 />
                 <StatCard
                     label="Best MAE"
-                    value="144.72"
-                    subtext="vehicles / hour"
+                    value={
+                        isLoading
+                            ? "…"
+                            : typeof modelInfo?.test_mae === "number"
+                                ? modelInfo.test_mae.toFixed(2)
+                                : "—"
+                    }
+                    subtext="vehicles / hour (offline test set)"
                     icon={<Zap className="w-4 h-4" />}
                     color="#f59e0b"
                 />
                 <StatCard
                     label="Feature Count"
-                    value={isLoading ? "…" : modelInfo?.feature_count ?? 20}
+                    value={isLoading ? "…" : modelInfo?.feature_count ?? "—"}
                     icon={<Layers className="w-4 h-4" />}
                     color="#00d4ff"
                 />

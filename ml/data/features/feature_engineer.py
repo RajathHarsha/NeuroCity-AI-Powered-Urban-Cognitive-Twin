@@ -24,16 +24,12 @@ Features created:
     flow_lag_2h       = flow.shift(2)
     flow_lag_24h      = flow.shift(24)
     flow_lag_168h     = flow.shift(168)
-    speed_lag_1h      = speed.shift(1)
-    speed_lag_24h     = speed.shift(24)
-    occupancy_lag_1h  = occupancy.shift(1)
 
   Traffic rolling features (computed with shift(1) FIRST — leakage-free):
     flow_rolling_mean_3h   = flow.shift(1).rolling(3).mean()
     flow_rolling_mean_24h  = flow.shift(1).rolling(24).mean()
     flow_rolling_std_3h    = flow.shift(1).rolling(3).std()
     flow_rolling_max_3h    = flow.shift(1).rolling(3).max()
-    speed_rolling_mean_3h  = speed.shift(1).rolling(3).mean()
 
   Pollution (joined from synthetic_pollution — may be NaN if date ranges differ):
     pm25_city_avg, aqi_city_avg, pm25_lag_1h, pm25_rolling_mean_24h
@@ -170,7 +166,7 @@ class FeatureEngineer:
         logger.info("Building base traffic features...")
 
         base_cols = [
-            "timestamp", "station_id", "flow", "occupancy", "speed",
+            "timestamp", "station_id", "flow",
             "temperature", "rain_1h", "snow_1h", "clouds_all",
             "holiday", "weather_main", "hour", "day_of_week",
             "month", "year", "is_weekend", "is_rush_hour",
@@ -214,12 +210,9 @@ class FeatureEngineer:
         df["flow_lag_24h"] = df["flow"].shift(24)
         df["flow_lag_168h"] = df["flow"].shift(168)
 
-        # Speed lags
-        df["speed_lag_1h"] = df["speed"].shift(1)
-        df["speed_lag_24h"] = df["speed"].shift(24)
-
-        # Occupancy lags
-        df["occupancy_lag_1h"] = df["occupancy"].shift(1)
+        # No speed/occupancy lags. Those columns are not ingested because
+        # UCI #492 does not measure them, and deriving them from flow leaks
+        # the target (see ml/data/ingestion/traffic_ingestor.py).
 
         return df
 
@@ -242,7 +235,6 @@ class FeatureEngineer:
         )
 
         flow_shifted = df["flow"].shift(1)
-        speed_shifted = df["speed"].shift(1)
 
         # 3-hour rolling statistics (using shifted series)
         df["flow_rolling_mean_3h"] = (
@@ -258,11 +250,6 @@ class FeatureEngineer:
         # 24-hour rolling mean (shifted)
         df["flow_rolling_mean_24h"] = (
             flow_shifted.rolling(window=24, min_periods=1).mean().round(2)
-        )
-
-        # Speed rolling
-        df["speed_rolling_mean_3h"] = (
-            speed_shifted.rolling(window=3, min_periods=1).mean().round(2)
         )
 
         return df
