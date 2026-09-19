@@ -1,0 +1,19 @@
+# Development and CI dependencies.
+#
+# These were missing entirely. .github/workflows/ci.yml ran
+# `pytest backend/tests/ -v` after installing only requirements.txt, so the
+# backend job failed at "pytest: command not found" on every push.
+-r requirements.txt
+
+# Testing
+pytest==8.2.2
+pytest-asyncio==0.23.7
+pytest-cov==5.0.0
+# httpx is already a runtime dependency; ASGITransport is used by the tests.
+
+# Linting / typing
+ruff==0.5.0
+mypy==1.10.0
+
+# Security scanning
+pip-audit==2.7.3

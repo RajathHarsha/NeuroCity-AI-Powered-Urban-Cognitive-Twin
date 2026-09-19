@@ -6,9 +6,11 @@ snapshot; if the engine hasn't ticked yet, they build one on demand so the
 endpoint is never empty.
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.brain import engine
+from app.core.dependencies import require_planner
+from app.models.postgres.user import User
 
 router = APIRouter(prefix="/brain", tags=["brain"])
 
@@ -48,7 +50,22 @@ async def whatsapp():
     return {"timestamp": s["timestamp"], "alerts": s["whatsapp"], "count": len(s["whatsapp"])}
 
 
-@router.get("/refresh", summary="Force an immediate CityState rebuild")
-async def refresh():
+@router.post("/refresh", summary="Force an immediate CityState rebuild")
+async def refresh(current_user: User = Depends(require_planner)):
+    """
+    Rebuild the CityState immediately.
+
+    This was previously an unauthenticated GET. That combination was a
+    problem: GET implies safe and idempotent, so link prefetchers, crawlers
+    and browser preconnect logic would trigger it, and each call mutates
+    server state and issues outbound TomTom and OpenWeather requests. On a
+    free API tier that is a quota-exhaustion vector that silently degrades
+    the whole live-data layer. It is now POST and requires planner rights.
+    """
     s = await engine.refresh()
-    return {"tick": s["tick"], "timestamp": s["timestamp"], "events": len(s["correlated_events"])}
+    return {
+        "tick": s["tick"],
+        "timestamp": s["timestamp"],
+        "events": len(s["correlated_events"]),
+        "refreshed_by": current_user.email,
+    }

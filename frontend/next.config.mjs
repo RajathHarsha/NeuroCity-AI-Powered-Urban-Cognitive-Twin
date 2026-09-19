@@ -2,8 +2,14 @@
 const nextConfig = {
     reactStrictMode: true,
     swcMinify: true,
+    // Emit a self-contained server bundle so the Docker runtime stage does
+    // not need node_modules. Required by frontend/Dockerfile.
+    output: "standalone",
     images: {
-        domains: ['localhost'],
+        // `domains` is deprecated; remotePatterns is the supported form.
+        remotePatterns: [
+            { protocol: "http", hostname: "localhost" },
+        ],
     },
     // Tree-shake barrel imports from these heavy packages so each route only
     // ships the icons/components it actually uses (big First-Load-JS win).

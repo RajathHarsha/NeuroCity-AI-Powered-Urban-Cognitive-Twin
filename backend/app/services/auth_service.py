@@ -109,12 +109,29 @@ async def register_user(
             status_code=409,
         )
 
-    # Create user
+    # ── PRIVILEGE ESCALATION FIX ─────────────────────────────────────
+    # POST /auth/register is a PUBLIC endpoint, and UserCreate accepts a
+    # caller-supplied `role` whose validator explicitly permits "admin".
+    # Previously this value was written straight to the database, so anyone
+    # on the internet could create an administrator account by posting
+    # {"email": ..., "password": ..., "role": "admin"}.
+    #
+    # Self-service registration now always produces a viewer. Elevating a
+    # user is an administrative action and goes through the admin-only
+    # endpoint in app/api/v1/routers/users.py.
+    requested_role = (user_data.role or "viewer").strip().lower()
+    if requested_role != "viewer":
+        logger.warning(
+            f"Registration for {user_data.email} requested privileged role "
+            f"{requested_role!r}; forcing \"viewer\". Role changes require an "
+            "administrator."
+        )
+
     user = User(
         email=user_data.email.lower().strip(),
         hashed_password=hash_password(user_data.password),
         full_name=user_data.full_name,
-        role=user_data.role or "viewer",
+        role="viewer",
         city_code=user_data.city_code,
         is_active=True,
         is_verified=False,

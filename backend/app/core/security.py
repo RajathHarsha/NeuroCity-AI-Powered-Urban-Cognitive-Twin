@@ -60,7 +60,22 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
     try:
         return pwd_context.verify(plain_password, hashed_password)
-    except Exception:
+    except ValueError:
+        # Malformed or unrecognised hash -- a genuine "no match".
+        return False
+    except Exception as e:  # noqa: BLE001
+        # Anything else is a CONFIGURATION fault, not a wrong password.
+        # The common one is a passlib/bcrypt version mismatch:
+        # passlib 1.7.4 reads bcrypt.__about__, removed in bcrypt 4.1+.
+        #
+        # This used to be swallowed by a bare `except Exception: return False`,
+        # so a broken install presented as "every password is wrong" with
+        # nothing in the logs. Fail closed, but say why.
+        logger.error(
+            f"Password verification error ({type(e).__name__}: {e}). "
+            "This is a backend configuration fault, not a failed login. "
+            "Check that bcrypt is pinned to <4.1 (see requirements.txt)."
+        )
         return False
 
 

@@ -1,0 +1,38 @@
+# Ruff configuration for the NeuroCity backend.
+#
+# Intentionally pragmatic: this codebase is being brought up to a passing CI
+# baseline, so the rule set covers correctness and real bug classes rather
+# than stylistic preferences. Tighten it over time.
+
+line-length = 100
+target-version = "py311"
+
+exclude = [
+    "alembic/versions",
+    "__pycache__",
+]
+
+[lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes: undefined names, unused imports
+    "W",    # pycodestyle warnings
+    "B",    # flake8-bugbear: likely bugs
+    "UP",   # pyupgrade
+    "S",    # flake8-bandit: security
+]
+
+ignore = [
+    "E501",   # line length is handled by the formatter
+    "B008",   # FastAPI's Depends() in defaults is the documented idiom
+    "S101",   # assert is fine in tests
+    "UP038",  # isinstance tuple form is clearer here
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S", "B"]
+# Self-test blocks under `if __name__ == "__main__"` use asserts and prints.
+"app/core/security.py" = ["S105", "S106"]
+
+[lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path"]

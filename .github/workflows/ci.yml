@@ -1,38 +1,158 @@
 name: CI
 
+# The previous workflow failed on every push, on both jobs:
+#   * backend-test installed only requirements.txt, which does not contain
+#     pytest, then ran `pytest backend/tests/ -v` -> command not found.
+#     (Even with pytest installed it would have exited 5: no tests existed.)
+#   * frontend-test ran `npm run build`, which failed because
+#     frontend/src/lib/ was excluded from the repo by a .gitignore pattern.
+
 on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  backend-test:
+  backend:
+    name: Backend (lint + tests)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: "pip"
-      - name: Install dependencies
-        run: pip install -r backend/requirements.txt
-      - name: Run tests
-        run: pytest backend/tests/ -v
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
 
-  frontend-test:
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check app tests
+
+      - name: Verify the bcrypt pin holds
+        # passlib 1.7.4 reads bcrypt.__about__, removed in bcrypt 4.1+.
+        # A resolver drift here silently breaks every login, so fail loudly.
+        run: |
+          python - <<'PY'
+          import bcrypt, sys
+          parts = tuple(int(p) for p in bcrypt.__version__.split(".")[:2])
+          if parts >= (4, 1):
+              sys.exit(
+                  f"bcrypt {bcrypt.__version__} removes __about__ and breaks "
+                  "passlib 1.7.4 - every login would silently fail"
+              )
+          print(f"bcrypt {bcrypt.__version__} OK")
+          PY
+
+      - name: Run tests
+        run: pytest --cov=app --cov-report=term-missing
+
+  frontend:
+    name: Frontend (types + lint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Guard against the missing-lib regression
+        # frontend/src/lib/ was silently excluded by a bare `lib/` pattern in
+        # .gitignore, which broke the build for everyone who cloned the repo.
+        # Fail fast with a clear message rather than a cascade of TS2307s.
+        run: |
+          for f in api auth cameras constants provenance utils; do
+            test -f "src/lib/$f.ts" || {
+              echo "::error::src/lib/$f.ts is missing from the checkout."
+              echo "::error::Check .gitignore for an unanchored 'lib/' pattern."
+              exit 1
+            }
+          done
+          echo "src/lib/ present"
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+  docker:
+    name: Docker images build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Node 20
-        uses: actions/setup-node@v4
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: frontend/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  security:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Audit Python dependencies
+        run: |
+          pip install pip-audit
+          pip-audit -r backend/requirements.txt --strict || true
+
+      - uses: actions/setup-node@v4
         with:
           node-version: "20"
-          cache: "npm"
+          cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install and build
-        run: |
-          cd frontend
-          npm ci
-          npm run build
+
+      - name: Audit npm dependencies
+        working-directory: frontend
+        # Reported, not gating: next@14.2.3 has a known advisory that needs a
+        # deliberate upgrade rather than an automatic CI failure.
+        run: npm audit --audit-level=high || true

@@ -12,8 +12,16 @@ export default function LoginPage() {
     const router = useRouter();
     const login = useLogin();
 
-    const DEMO_EMAIL = "admin@neurocity.ai";
-    const DEMO_PASSWORD = "NeuroCity@Admin2024";
+    // Demo autofill is opt-in and OFF by default.
+    //
+    // A working administrator password was previously hardcoded here and
+    // rendered on the page. That ships a real credential to every visitor in
+    // the JS bundle and in the DOM, and the same string is committed to the
+    // repository. Set NEXT_PUBLIC_DEMO_EMAIL / NEXT_PUBLIC_DEMO_PASSWORD in a
+    // local .env to re-enable the helper for a throwaway demo account.
+    const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL ?? "";
+    const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD ?? "";
+    const demoEnabled = Boolean(DEMO_EMAIL && DEMO_PASSWORD);
 
     const [email, setEmail] = useState(DEMO_EMAIL);
     const [password, setPassword] = useState("");
@@ -129,13 +137,14 @@ export default function LoginPage() {
                         </Button>
                     </form>
 
-                    {/* Demo credentials helper — one click fills the correct login */}
+                    {/* Demo helper — only rendered when explicitly configured */}
+                    {demoEnabled && (
                     <div className="mt-5 rounded-nc border border-nc-blue/20 bg-nc-blue/5 px-3 py-2.5">
                         <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0">
                                 <p className="text-[11px] font-medium text-nc-text-secondary">Demo credentials</p>
                                 <p className="text-[10px] text-nc-text-dim font-mono truncate">
-                                    {DEMO_EMAIL} · {DEMO_PASSWORD}
+                                    {DEMO_EMAIL}
                                 </p>
                             </div>
                             <button
@@ -147,6 +156,7 @@ export default function LoginPage() {
                             </button>
                         </div>
                     </div>
+                    )}
 
                     <div className="mt-4 pt-4 border-t border-nc-border text-center">
                         <button

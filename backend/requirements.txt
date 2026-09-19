@@ -39,6 +39,15 @@ redis==5.0.4
 # ─────────────────────────────────────────────────────────────
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
+# bcrypt MUST be pinned below 4.1.
+# passlib 1.7.4 reads `bcrypt.__about__.__version__` during backend
+# detection. That attribute was removed in bcrypt 4.1, so an unpinned install
+# resolves to bcrypt 5.x and every passlib call raises. The failure is then
+# swallowed by the broad `except Exception: return False` in
+# app/core/security.py::verify_password, so the symptom is not a crash --
+# it is every login silently failing with "incorrect password".
+# Track https://foss.heptapod.net/python-libs/passlib/-/issues/190
+bcrypt==4.0.1
 python-dotenv==1.0.1
 
 # ─────────────────────────────────────────────────────────────

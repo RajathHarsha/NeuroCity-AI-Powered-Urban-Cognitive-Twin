@@ -9,9 +9,10 @@ Usage in any backend module:
     print(settings.DATABASE_URL)
 """
 
+import secrets
 from typing import List, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pathlib import Path
 
 # Project root is two levels up from this file:
@@ -21,6 +22,21 @@ from pathlib import Path
 # .parent x3 = backend
 # .parent x4 = F:\Project 1  (project root)
 PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
+
+# Placeholder secrets that must never reach production. Kept at module level
+# rather than on the Settings class, because Pydantic v2 treats leading-
+# underscore class attributes as private attributes.
+WEAK_SECRETS = frozenset(
+    {
+        "dev-secret-key-change-in-production-must-be-64-chars-minimum",
+        "another-secret-key-for-jwt",
+        "another-random-secret-key-here",
+        "change-this-to-a-random-64-char-string-in-production",
+        "changeme",
+        "secret",
+        "",
+    }
+)
 
 
 class Settings(BaseSettings):
@@ -47,12 +63,23 @@ class Settings(BaseSettings):
     # ─────────────────────────────────────────────
     # Security
     # ─────────────────────────────────────────────
+    # ── Signing secrets ──────────────────────────────────────────────
+    # These previously had working hardcoded defaults. Because .env.example
+    # was corrupt (its first line was a shell heredoc), most deployments never
+    # created a .env at all, so they silently signed every JWT with a secret
+    # published in this repository. Anyone could forge an admin token.
+    #
+    # Defaults are now random per process: a missing secret breaks sessions
+    # across restarts (loudly, and only in development) instead of quietly
+    # accepting forged tokens. In production a real secret is mandatory —
+    # see _enforce_production_secrets below.
     SECRET_KEY: str = Field(
-        default="dev-secret-key-change-in-production-must-be-64-chars-minimum",
-        description="JWT signing secret — must be changed in production",
+        default_factory=lambda: secrets.token_urlsafe(48),
+        description="Application signing secret. MUST be set in production.",
     )
     JWT_SECRET_KEY: str = Field(
-        default="another-secret-key-for-jwt",
+        default_factory=lambda: secrets.token_urlsafe(48),
+        description="JWT signing secret. MUST be set in production.",
     )
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
@@ -173,6 +200,67 @@ class Settings(BaseSettings):
     # Bengaluru reference coordinates
     BENGALURU_LAT: float = 12.9716
     BENGALURU_LON: float = 77.5946
+
+    # ─────────────────────────────────────────────
+    # Exposure controls
+    # ─────────────────────────────────────────────
+    # Publishing /docs, /redoc and /openapi.json advertises the entire
+    # internal API surface. Keep that to non-production environments.
+    ENABLE_DOCS: Optional[bool] = None
+
+    @property
+    def DOCS_ENABLED(self) -> bool:
+        if self.ENABLE_DOCS is not None:
+            return self.ENABLE_DOCS
+        return self.APP_ENV != "production"
+
+    @property
+    def IS_PRODUCTION(self) -> bool:
+        return self.APP_ENV.strip().lower() == "production"
+
+    # ─────────────────────────────────────────────
+    # Production safety checks
+    # ─────────────────────────────────────────────
+    @model_validator(mode="after")
+    def _enforce_production_secrets(self) -> "Settings":
+        """
+        Refuse to boot a production instance with a weak or absent secret.
+
+        Failing at startup is the correct behaviour: the alternative is a
+        running service that issues forgeable tokens.
+        """
+        if not self.IS_PRODUCTION:
+            return self
+
+        problems: List[str] = []
+        for name in ("SECRET_KEY", "JWT_SECRET_KEY"):
+            value = getattr(self, name, "") or ""
+            if value in WEAK_SECRETS:
+                problems.append(f"{name} is a known placeholder value")
+            elif len(value) < 32:
+                problems.append(f"{name} is shorter than 32 characters")
+
+        if self.DEBUG:
+            problems.append("DEBUG must be false in production")
+
+        if any(o.strip() == "*" for o in self.BACKEND_CORS_ORIGINS):
+            problems.append(
+                "BACKEND_CORS_ORIGINS contains '*', which cannot be combined "
+                "with credentialed requests"
+            )
+
+        if problems:
+            raise ValueError(
+                "Refusing to start in production:
+  - "
+                + "
+  - ".join(problems)
+                + "
+
+Generate a secret with: "
+                "python -c "import secrets; print(secrets.token_urlsafe(48))""
+            )
+        return self
 
 
 # ─────────────────────────────────────────────────────────────
